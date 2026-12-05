@@ -15,7 +15,7 @@ Todo o sistema roda no **Google Apps Script**:
 - Listagem com busca por nome, CPF, RG, e-mail, telefone e demais dados.
 - Filtros por status e perfil de acesso.
 - Ordenação por coluna e paginação.
-- Criação e edição de contas em modal com validação.
+- Criação e edição de contas em modal com fluxo em três etapas e validação por etapa.
 - Exclusão com confirmação e ação destrutiva destacada.
 - Indicadores de total, ativos, bloqueados e administradores.
 - Notificações de sucesso e erro.

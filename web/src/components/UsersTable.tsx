@@ -310,6 +310,7 @@ export function UsersTable({
                             <TableCell key="actions" className="actions-cell">
                               <OverflowMenu
                                 size="sm"
+                                flipped
                                 iconDescription={`Ações para ${user.name}`}
                                 onClick={(event) => event.stopPropagation()}
                               >

@@ -330,6 +330,15 @@
    Formulários e modais
    ========================================================================== */
 
+.user-form-steps {
+  margin: 0 0 spacing.$spacing-06;
+  padding: 0;
+}
+
+.user-form-steps .cds--progress-label {
+  max-inline-size: none;
+}
+
 .modal-description {
   @include type.type-style('body-01');
 
@@ -387,7 +396,11 @@
 }
 
 .form-field .cds--form-item,
-.form-field .cds--date-picker {
+.form-field .cds--date-picker,
+.form-field .cds--date-picker-container,
+.form-field .cds--date-picker-input__wrapper,
+.form-field .cds--date-picker-input__wrapper > span,
+.form-field .cds--date-picker .cds--date-picker__input {
   inline-size: 100%;
 }
 
@@ -466,5 +479,13 @@
   .toast-stack {
     max-inline-size: none;
     inset-inline: spacing.$spacing-05;
+  }
+
+  .user-form-steps {
+    margin-block-end: spacing.$spacing-05;
+  }
+
+  .user-form-steps .cds--progress-label {
+    font-size: 0.75rem;
   }
 }

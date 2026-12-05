@@ -1,6 +1,7 @@
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ChangeEvent,
 } from 'react';
@@ -9,6 +10,8 @@ import {
   DatePickerInput,
   InlineNotification,
   Modal,
+  ProgressIndicator,
+  ProgressStep,
   Select,
   SelectItem,
   TextArea,
@@ -43,6 +46,31 @@ type TextField =
   | 'document'
   | 'username';
 
+const STEPS = [
+  {
+    label: 'Dados pessoais',
+    description:
+      'Informe a identificação, a filiação e a data de nascimento do usuário.',
+  },
+  {
+    label: 'Contato',
+    description: 'Informe os meios de contato e o endereço completo.',
+  },
+  {
+    label: 'Acesso',
+    description:
+      'Informe o documento, o login e as permissões de acesso à plataforma.',
+  },
+] as const;
+
+const STEP_FIELDS: Array<Array<keyof UserInput>> = [
+  ['name', 'cpf', 'rg', 'birthDate', 'motherName'],
+  ['phone', 'email', 'address', 'zipCode'],
+  ['document', 'username', 'role', 'status'],
+];
+
+const LAST_STEP = STEPS.length - 1;
+
 interface UserFormModalProps {
   open: boolean;
   user: User | null;
@@ -62,11 +90,16 @@ export function UserFormModal({
   const [errors, setErrors] = useState<UserFormErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [currentStep, setCurrentStep] = useState(0);
+  const stepTopRef = useRef<HTMLDivElement>(null);
 
   const birthDateValue = useMemo(
     () => parseDateOnly(values.birthDate),
     [values.birthDate]
   );
+
+  const isLastStep = currentStep === LAST_STEP;
+
   useEffect(() => {
     if (!open) {
       return;
@@ -76,7 +109,16 @@ export function UserFormModal({
     setErrors({});
     setSubmitError(null);
     setSubmitting(false);
+    setCurrentStep(0);
   }, [open, user]);
+
+  useEffect(() => {
+    const content = stepTopRef.current?.closest('.cds--modal-content');
+
+    if (content instanceof HTMLElement) {
+      content.scrollTo({ top: 0 });
+    }
+  }, [currentStep]);
 
   const clearFieldError = (field: keyof UserInput) => {
     if (errors[field]) {
@@ -100,27 +142,80 @@ export function UserFormModal({
     clearFieldError(field);
   };
 
+  const normalizeValues = (): UserInput => ({
+    ...values,
+    name: values.name.trim(),
+    cpf: formatCpf(values.cpf),
+    rg: values.rg.trim(),
+    birthDate: values.birthDate,
+    motherName: values.motherName.trim(),
+    email: values.email.trim(),
+    phone: values.phone.trim(),
+    address: values.address.trim(),
+    zipCode: formatZipCode(values.zipCode),
+    document: values.document.trim(),
+    username: values.username.trim(),
+  });
+
+  const validateCurrentStep = (normalized: UserInput) => {
+    const allErrors = validateUserInput(normalized, users, user?.id ?? null);
+    const stepErrors: UserFormErrors = {};
+
+    for (const field of STEP_FIELDS[currentStep]) {
+      if (allErrors[field]) {
+        stepErrors[field] = allErrors[field];
+      }
+    }
+
+    return stepErrors;
+  };
+
+  const goToPreviousStep = () => {
+    if (submitting) {
+      return;
+    }
+
+    if (currentStep === 0) {
+      onClose();
+      return;
+    }
+
+    setSubmitError(null);
+    setCurrentStep((step) => Math.max(0, step - 1));
+  };
+
   const handleSubmit = async () => {
-    const normalized: UserInput = {
-      ...values,
-      name: values.name.trim(),
-      cpf: formatCpf(values.cpf),
-      rg: values.rg.trim(),
-      birthDate: values.birthDate,
-      motherName: values.motherName.trim(),
-      email: values.email.trim(),
-      phone: values.phone.trim(),
-      address: values.address.trim(),
-      zipCode: formatZipCode(values.zipCode),
-      document: values.document.trim(),
-      username: values.username.trim(),
-    };
+    const normalized = normalizeValues();
 
-    const nextErrors = validateUserInput(normalized, users, user?.id ?? null);
+    if (currentStep < LAST_STEP) {
+      const stepErrors = validateCurrentStep(normalized);
 
-    if (Object.keys(nextErrors).length > 0) {
-      setErrors(nextErrors);
+      if (Object.keys(stepErrors).length > 0) {
+        setErrors(stepErrors);
+        setSubmitError(null);
+        return;
+      }
+
+      setErrors({});
       setSubmitError(null);
+      setCurrentStep((step) => step + 1);
+      return;
+    }
+
+    const allErrors = validateUserInput(normalized, users, user?.id ?? null);
+
+    if (Object.keys(allErrors).length > 0) {
+      setErrors(allErrors);
+      setSubmitError(null);
+
+      const firstInvalidStep = STEP_FIELDS.findIndex((fields) =>
+        fields.some((field) => allErrors[field])
+      );
+
+      if (firstInvalidStep >= 0 && firstInvalidStep !== currentStep) {
+        setCurrentStep(firstInvalidStep);
+      }
+
       return;
     }
 
@@ -143,8 +238,10 @@ export function UserFormModal({
       size="lg"
       modalLabel="Contas da plataforma ZTE"
       modalHeading={user ? 'Editar conta de usuário' : 'Nova conta de usuário'}
-      primaryButtonText={submitting ? 'Salvando…' : 'Salvar'}
-      secondaryButtonText="Cancelar"
+      primaryButtonText={
+        isLastStep ? (submitting ? 'Salvando…' : 'Salvar') : 'Próximo'
+      }
+      secondaryButtonText={currentStep === 0 ? 'Cancelar' : 'Voltar'}
       primaryButtonDisabled={submitting}
       preventCloseOnClickOutside
       hasScrollingContent
@@ -153,13 +250,37 @@ export function UserFormModal({
           onClose();
         }
       }}
+      onSecondarySubmit={goToPreviousStep}
       onRequestSubmit={handleSubmit}
     >
-      <p className="modal-description">
-        {user
-          ? 'Atualize os dados pessoais, o documento e o acesso da conta.'
-          : 'Preencha os dados pessoais e de acesso para cadastrar o usuário na plataforma ZTE.'}
-      </p>
+      <div ref={stepTopRef} aria-hidden="true" />
+
+      <ProgressIndicator
+        className="user-form-steps"
+        currentIndex={currentStep}
+        spaceEqually
+        onChange={(step) => {
+          if (submitting || step >= currentStep) {
+            return;
+          }
+
+          setSubmitError(null);
+          setCurrentStep(step);
+        }}
+      >
+        {STEPS.map((step, index) => (
+          <ProgressStep
+            key={step.label}
+            label={step.label}
+            index={index}
+            current={index === currentStep}
+            complete={index < currentStep}
+            disabled={index > currentStep}
+          />
+        ))}
+      </ProgressIndicator>
+
+      <p className="modal-description">{STEPS[currentStep].description}</p>
 
       {submitError ? (
         <InlineNotification
@@ -172,9 +293,7 @@ export function UserFormModal({
         />
       ) : null}
 
-      <fieldset className="form-section">
-        <legend className="form-section__title">Dados pessoais</legend>
-
+      {currentStep === 0 ? (
         <div className="form-grid">
           <div className="form-field form-field--full">
             <TextInput
@@ -258,11 +377,9 @@ export function UserFormModal({
             />
           </div>
         </div>
-      </fieldset>
+      ) : null}
 
-      <fieldset className="form-section">
-        <legend className="form-section__title">Contato</legend>
-
+      {currentStep === 1 ? (
         <div className="form-grid">
           <div className="form-field">
             <TextInput
@@ -293,13 +410,7 @@ export function UserFormModal({
               required
             />
           </div>
-        </div>
-      </fieldset>
 
-      <fieldset className="form-section">
-        <legend className="form-section__title">Endereço</legend>
-
-        <div className="form-grid">
           <div className="form-field form-field--full">
             <TextArea
               id="user-address"
@@ -310,7 +421,7 @@ export function UserFormModal({
               invalid={Boolean(errors.address)}
               invalidText={errors.address}
               maxLength={300}
-              rows={2}
+              rows={3}
               required
             />
           </div>
@@ -331,11 +442,9 @@ export function UserFormModal({
             />
           </div>
         </div>
-      </fieldset>
+      ) : null}
 
-      <fieldset className="form-section">
-        <legend className="form-section__title">Documento</legend>
-
+      {currentStep === 2 ? (
         <div className="form-grid">
           <div className="form-field form-field--full">
             <TextInput
@@ -351,13 +460,7 @@ export function UserFormModal({
               required
             />
           </div>
-        </div>
-      </fieldset>
 
-      <fieldset className="form-section">
-        <legend className="form-section__title">Acesso à plataforma</legend>
-
-        <div className="form-grid">
           <div className="form-field form-field--full">
             <TextInput
               id="user-username"
@@ -403,7 +506,7 @@ export function UserFormModal({
             </Select>
           </div>
         </div>
-      </fieldset>
+      ) : null}
     </Modal>
   );
 }
