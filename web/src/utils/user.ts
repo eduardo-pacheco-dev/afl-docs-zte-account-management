@@ -373,6 +373,7 @@ export function toUserInput(user: User): UserInput {
     role: user.role,
     status: user.status,
     projects: user.projects ?? [],
+    password: user.password ?? '',
   };
 }
 
@@ -392,6 +393,7 @@ export function emptyUserInput(): UserInput {
     role: 'Operador',
     status: 'Ativo',
     projects: [],
+    password: '',
   };
 }
 

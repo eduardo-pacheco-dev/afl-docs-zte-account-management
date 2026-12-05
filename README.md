@@ -15,6 +15,7 @@ Todo o sistema roda no **Google Apps Script**:
 - Listagem com busca por nome, CPF, RG, e-mail, telefone e demais dados.
 - Página de detalhes da conta com todos os dados cadastrados, edição e exclusão.
 - Seção de projetos na página de detalhes, com nome do projeto e validade do cadastro.
+- Definição e alteração da senha de acesso na página de detalhes, com exibição mascarada e opção de mostrar a senha.
 - Filtros por status e perfil de acesso.
 - Ordenação por coluna e paginação.
 - Criação e edição de contas em modal com fluxo em três etapas e validação por etapa.
@@ -77,7 +78,7 @@ Na primeira execução, se não existir uma planilha configurada, o Apps Script 
 A aba segue este formato:
 
 ```text
-id | name | cpf | rg | birthDate | motherName | email | phone | address | zipCode | document | username | role | status | createdAt | updatedAt | projects
+id | name | cpf | rg | birthDate | motherName | email | phone | address | zipCode | document | username | role | status | createdAt | updatedAt | projects | password
 ```
 
 A coluna `projects` armazena um JSON com os projetos do usuário:
@@ -92,7 +93,7 @@ A coluna `projects` armazena um JSON com os projetos do usuário:
 ]
 ```
 
-Planilhas criadas por versões anteriores são migradas automaticamente: os campos antigos são preservados e a coluna de projetos é adicionada com uma lista vazia.
+Planilhas criadas por versões anteriores são migradas automaticamente: os campos antigos são preservados e as colunas `projects` e `password` são adicionadas com valores vazios.
 
 Para usar uma planilha existente, informe o ID dela em `SPREADSHEET_ID`. Se a primeira linha já existir, ela precisa ter exatamente esses cabeçalhos, nesta ordem.
 
@@ -195,7 +196,7 @@ Ações via `POST` com `Content-Type: text/plain;charset=utf-8`:
 | --- | --- |
 | `health` | — |
 | `list` | — |
-| `create` | `name`, `cpf`, `rg`, `birthDate`, `motherName`, `email`, `phone`, `address`, `zipCode`, `document`, `username`, `role`, `status`, `projects` |
+| `create` | `name`, `cpf`, `rg`, `birthDate`, `motherName`, `email`, `phone`, `address`, `zipCode`, `document`, `username`, `role`, `status`, `projects`, `password` |
 | `update` | Mesmos campos de `create` + `id` |
 | `delete` | `id` |
 
@@ -242,6 +243,7 @@ Status aceitos: `Ativo`, `Inativo`, `Bloqueado`.
 - `phone`, `address` e `motherName` são obrigatórios.
 - Cada projeto exige `name` e `validUntil` (`AAAA-MM-DD`). A validade pode estar no passado para representar um projeto vencido.
 - O usuário pode ter no máximo 50 projetos.
+- `password` é opcional; quando informada, deve ter entre 6 e 64 caracteres.
 
 ## Design system
 
@@ -293,7 +295,8 @@ Se `SPREADSHEET_ID` existir mas estiver incorreto ou a planilha não estiver ace
 
 ## Observações e segurança
 
-- O `Index.html` gerado tem cerca de 1,7 MB (CSS e JS embutidos). Ele é necessário porque o Apps Script não serve arquivos estáticos com hashes.
+- O `Index.html` gerado tem cerca de 1,9 MB (CSS e JS embutidos). Ele é necessário porque o Apps Script não serve arquivos estáticos com hashes.
+- A senha é armazenada em texto na planilha. Restrinja o acesso à planilha e publique o Web App apenas para pessoas autorizadas. Para maior segurança, evolua o armazenamento para um hash ou para um cofre de segredos.
 - O `API_TOKEN` protege apenas a API REST externa. O app servido pelo Apps Script é protegido pela configuração de acesso da implantação.
 - Para restringir o uso a uma organização, publique com acesso `Somente pessoas do domínio`.
 - A API retorna todas as contas e a paginação é feita no cliente. Para bases muito grandes, evolua `list` para paginar no servidor.

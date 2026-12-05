@@ -2,7 +2,7 @@ import type { User, UserInput } from '../types/user';
 import { ApiClientError, type UserRepository } from './types';
 import { onlyDigits } from '../utils/user';
 
-const STORAGE_KEY = 'zte-account-management:users:v3';
+const STORAGE_KEY = 'zte-account-management:users:v4';
 const NETWORK_DELAY_MS = 220;
 
 const SEED_USERS: Array<
@@ -22,6 +22,7 @@ const SEED_USERS: Array<
     | 'role'
     | 'status'
     | 'projects'
+    | 'password'
   >
 > = [
   {
@@ -50,6 +51,7 @@ const SEED_USERS: Array<
         validUntil: '2027-03-15',
       },
     ],
+    password: 'Zte@2026Ana',
   },
   {
     name: 'Bruno Carvalho',
@@ -72,6 +74,7 @@ const SEED_USERS: Array<
         validUntil: '2027-01-31',
       },
     ],
+    password: 'Zte@2026Bruno',
   },
   {
     name: 'Camila Ferreira',
@@ -99,6 +102,7 @@ const SEED_USERS: Array<
         validUntil: '2026-11-30',
       },
     ],
+    password: 'Zte@2026Camila',
   },
   {
     name: 'Diego Martins',
@@ -115,6 +119,7 @@ const SEED_USERS: Array<
     role: 'Auditor',
     status: 'Inativo',
     projects: [],
+    password: '',
   },
   {
     name: 'Elisa Nogueira',
@@ -137,6 +142,7 @@ const SEED_USERS: Array<
         validUntil: '2027-12-31',
       },
     ],
+    password: 'Zte@2026Elisa',
   },
   {
     name: 'Felipe Ramos',
@@ -159,6 +165,7 @@ const SEED_USERS: Array<
         validUntil: '2027-02-28',
       },
     ],
+    password: 'Zte@2026Felipe',
   },
   {
     name: 'Gabriela Lima',
@@ -186,6 +193,7 @@ const SEED_USERS: Array<
         validUntil: '2027-09-30',
       },
     ],
+    password: 'Zte@2026Gabi',
   },
 ];
 

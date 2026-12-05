@@ -34,6 +34,7 @@ export interface User {
   role: UserRole;
   status: UserStatus;
   projects: UserProject[];
+  password: string;
   createdAt: string;
   updatedAt: string;
 }

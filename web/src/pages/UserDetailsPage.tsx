@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
 import {
   Breadcrumb,
@@ -11,7 +11,15 @@ import {
   Tag,
   Tile,
 } from '@carbon/react';
-import { Add, ArrowLeft, Edit, TrashCan } from '@carbon/icons-react';
+import {
+  Add,
+  ArrowLeft,
+  Edit,
+  TrashCan,
+  View,
+  ViewOff,
+} from '@carbon/icons-react';
+import { PasswordFormModal } from '../components/PasswordFormModal';
 import { ProjectDeleteModal } from '../components/ProjectDeleteModal';
 import { ProjectFormModal } from '../components/ProjectFormModal';
 import type { User, UserProject } from '../types/user';
@@ -32,6 +40,7 @@ interface UserDetailsPageProps {
   onEdit: (user: User) => void;
   onDelete: (user: User) => void;
   onUpdateProjects: (user: User, projects: UserProject[]) => Promise<void>;
+  onUpdatePassword: (user: User, password: string) => Promise<void>;
 }
 
 interface DetailItemProps {
@@ -57,6 +66,7 @@ export function UserDetailsPage({
   onEdit,
   onDelete,
   onUpdateProjects,
+  onUpdatePassword,
 }: UserDetailsPageProps) {
   const { userId } = useParams<{ userId: string }>();
   const user = users.find((candidate) => candidate.id === userId);
@@ -65,6 +75,15 @@ export function UserDetailsPage({
   const [removingProject, setRemovingProject] = useState<UserProject | null>(
     null
   );
+  const [passwordFormOpen, setPasswordFormOpen] = useState(false);
+  const [passwordVisible, setPasswordVisible] = useState(false);
+
+  useEffect(() => {
+    setPasswordVisible(false);
+    setPasswordFormOpen(false);
+    setEditingProject(null);
+    setRemovingProject(null);
+  }, [userId]);
 
   if (!user) {
     return (
@@ -141,6 +160,11 @@ export function UserDetailsPage({
       user,
       projects.filter((current) => current.id !== project.id)
     );
+  };
+
+  const handleSavePassword = async (password: string) => {
+    await onUpdatePassword(user, password);
+    setPasswordVisible(false);
   };
 
   return (
@@ -265,6 +289,47 @@ export function UserDetailsPage({
               <DetailItem label="Login de acesso">
                 <span className="details-code">{user.username}</span>
               </DetailItem>
+
+              <dt>Senha de acesso</dt>
+              <dd>
+                <div className="password-display">
+                  {user.password ? (
+                    <span className="details-code details-password">
+                      {passwordVisible ? user.password : '••••••••••'}
+                    </span>
+                  ) : (
+                    <span className="details-password-empty">
+                      Não definida
+                    </span>
+                  )}
+
+                  <div className="password-actions">
+                    {user.password ? (
+                      <Button
+                        kind="ghost"
+                        size="sm"
+                        hasIconOnly
+                        renderIcon={passwordVisible ? ViewOff : View}
+                        iconDescription={
+                          passwordVisible
+                            ? 'Ocultar senha'
+                            : 'Mostrar senha'
+                        }
+                        onClick={() => setPasswordVisible((visible) => !visible)}
+                      />
+                    ) : null}
+
+                    <Button
+                      kind="ghost"
+                      size="sm"
+                      onClick={() => setPasswordFormOpen(true)}
+                    >
+                      {user.password ? 'Alterar senha' : 'Definir senha'}
+                    </Button>
+                  </div>
+                </div>
+              </dd>
+
               <DetailItem label="Perfil de acesso">{user.role}</DetailItem>
               <DetailItem label="Status da conta">
                 <Tag type={statusTagType(user.status)} size="md">
@@ -371,6 +436,13 @@ export function UserDetailsPage({
         project={removingProject}
         onClose={() => setRemovingProject(null)}
         onConfirm={handleRemoveProject}
+      />
+
+      <PasswordFormModal
+        open={passwordFormOpen}
+        user={user}
+        onClose={() => setPasswordFormOpen(false)}
+        onSubmit={handleSavePassword}
       />
     </>
   );

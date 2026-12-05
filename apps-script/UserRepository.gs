@@ -29,10 +29,34 @@ var USER_SHEET_HEADERS = [
   'createdAt',
   'updatedAt',
   'projects',
+  'password',
 ];
 
 /**
- * Estrutura imediatamente anterior, sem a coluna de projetos.
+ * Estrutura imediatamente anterior, com projetos mas sem senha.
+ */
+var INTERMEDIATE_USER_SHEET_HEADERS = [
+  'id',
+  'name',
+  'cpf',
+  'rg',
+  'birthDate',
+  'motherName',
+  'email',
+  'phone',
+  'address',
+  'zipCode',
+  'document',
+  'username',
+  'role',
+  'status',
+  'createdAt',
+  'updatedAt',
+  'projects',
+];
+
+/**
+ * Estrutura anterior, sem projetos e sem senha.
  */
 var PREVIOUS_USER_SHEET_HEADERS = [
   'id',
@@ -243,8 +267,14 @@ function ensureHeaders_(sheet) {
     return;
   }
 
+  if (headersMatch_(currentHeaders, INTERMEDIATE_USER_SHEET_HEADERS)) {
+    migratePasswordColumn_(sheet);
+    return;
+  }
+
   if (headersMatch_(currentHeaders, PREVIOUS_USER_SHEET_HEADERS)) {
     migrateProjectsColumn_(sheet);
+    migratePasswordColumn_(sheet);
     return;
   }
 
@@ -285,30 +315,45 @@ function headersMatch_(actualHeaders, expectedHeaders) {
  * Adiciona a coluna "projects" a planilhas criadas antes do recurso de
  * projetos, preservando todos os dados existentes.
  */
-function migrateProjectsColumn_(sheet) {
+function appendColumnData_(sheet, headerName, defaultValue) {
   var lastRow = sheet.getLastRow();
-  var projectColumn = USER_SHEET_HEADERS.indexOf('projects') + 1;
+  var column = USER_SHEET_HEADERS.indexOf(headerName) + 1;
 
-  sheet.getRange(1, projectColumn).setValue('projects');
+  sheet.getRange(1, column).setValue(headerName);
 
   if (lastRow >= 2) {
-    var emptyProjects = [];
+    var values = [];
 
     for (var row = 2; row <= lastRow; row += 1) {
-      emptyProjects.push(['[]']);
+      values.push([defaultValue]);
     }
 
-    sheet
-      .getRange(2, projectColumn, lastRow - 1, 1)
-      .setValues(emptyProjects);
+    sheet.getRange(2, column, lastRow - 1, 1).setValues(values);
   }
 
+  return Math.max(lastRow - 1, 0);
+}
+
+function migrateProjectsColumn_(sheet) {
+  var preserved = appendColumnData_(sheet, 'projects', '[]');
   formatHeader_(sheet);
   Logger.log(
     'Aba "' +
       sheet.getName() +
       '" atualizada com a coluna de projetos (' +
-      Math.max(lastRow - 1, 0) +
+      preserved +
+      ' registro(s) preservado(s)).'
+  );
+}
+
+function migratePasswordColumn_(sheet) {
+  var preserved = appendColumnData_(sheet, 'password', '');
+  formatHeader_(sheet);
+  Logger.log(
+    'Aba "' +
+      sheet.getName() +
+      '" atualizada com a coluna de senha (' +
+      preserved +
       ' registro(s) preservado(s)).'
   );
 }
@@ -367,11 +412,13 @@ function formatHeader_(sheet) {
   var birthDateColumn = USER_SHEET_HEADERS.indexOf('birthDate') + 1;
   var createdAtColumn = USER_SHEET_HEADERS.indexOf('createdAt') + 1;
   var projectsColumn = USER_SHEET_HEADERS.indexOf('projects') + 1;
+  var passwordColumn = USER_SHEET_HEADERS.indexOf('password') + 1;
 
-  // Mantém datas, timestamps e o JSON de projetos como texto.
+  // Mantém datas, timestamps, projetos e senha como texto.
   sheet.getRange(1, birthDateColumn, maxRows, 1).setNumberFormat('@');
   sheet.getRange(1, createdAtColumn, maxRows, 2).setNumberFormat('@');
   sheet.getRange(1, projectsColumn, maxRows, 1).setNumberFormat('@');
+  sheet.getRange(1, passwordColumn, maxRows, 1).setNumberFormat('@');
 }
 
 function userToRow_(user) {
@@ -393,6 +440,7 @@ function userToRow_(user) {
     user.createdAt,
     user.updatedAt,
     JSON.stringify(user.projects || []),
+    user.password || '',
   ];
 }
 
@@ -415,6 +463,8 @@ function rowToUser_(row) {
     createdAt: asIsoString_(row[14]),
     updatedAt: asIsoString_(row[15]),
     projects: parseProjects_(row[16]),
+    password:
+      row[17] === null || row[17] === undefined ? '' : String(row[17]),
   };
 }
 

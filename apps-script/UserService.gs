@@ -48,6 +48,7 @@ var UserService = {
         role: normalized.role,
         status: normalized.status,
         projects: normalized.projects,
+        password: normalized.password,
         createdAt: now,
         updatedAt: now,
       };
@@ -98,6 +99,7 @@ var UserService = {
         role: normalized.role,
         status: normalized.status,
         projects: normalized.projects,
+        password: normalized.password,
         createdAt: current.createdAt,
         updatedAt: new Date().toISOString(),
       };
@@ -148,6 +150,7 @@ function normalizeUserInput_(input) {
   var role = requireText_(data.role, 'perfil', 1, 40);
   var status = requireText_(data.status, 'status', 1, 20);
   var projects = normalizeProjects_(data.projects);
+  var password = normalizePassword_(data.password);
 
   if (!EMAIL_PATTERN.test(email)) {
     throw new ApiError_(
@@ -192,7 +195,29 @@ function normalizeUserInput_(input) {
     role: role,
     status: status,
     projects: projects,
+    password: password,
   };
+}
+
+function normalizePassword_(value) {
+  if (value === null || value === undefined) {
+    return '';
+  }
+
+  var password = String(value);
+
+  if (!password) {
+    return '';
+  }
+
+  if (password.length < 6 || password.length > 64) {
+    throw new ApiError_(
+      'VALIDATION',
+      'A senha deve ter entre 6 e 64 caracteres.'
+    );
+  }
+
+  return password;
 }
 
 function normalizeProjects_(value) {

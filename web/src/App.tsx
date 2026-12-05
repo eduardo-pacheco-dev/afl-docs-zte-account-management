@@ -77,6 +77,15 @@ export default function App() {
     );
   };
 
+  const handleUpdatePassword = async (user: User, password: string) => {
+    await updateUser(user.id, { ...toUserInput(user), password });
+    pushToast(
+      'success',
+      'Senha atualizada',
+      `A senha de ${user.name} foi atualizada.`
+    );
+  };
+
   const handleDelete = async (user: User) => {
     await deleteUser(user.id);
     pushToast(
@@ -136,6 +145,7 @@ export default function App() {
                   onEdit={openEdit}
                   onDelete={setDeletingUser}
                   onUpdateProjects={handleUpdateProjects}
+                  onUpdatePassword={handleUpdatePassword}
                 />
               }
             />
