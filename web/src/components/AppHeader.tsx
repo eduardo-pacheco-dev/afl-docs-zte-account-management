@@ -20,8 +20,18 @@ export function AppHeader({
 }: AppHeaderProps) {
   return (
     <Header aria-label="Gerenciamento de contas da plataforma ZTE">
-      <SkipToContent>Ir para o conteúdo principal</SkipToContent>
-      <HeaderName href="#main-content" prefix="ZTE">
+      <SkipToContent
+        href="#main-content"
+        onClick={(event) => {
+          event.preventDefault();
+          const main = document.getElementById('main-content');
+          main?.focus();
+          main?.scrollIntoView();
+        }}
+      >
+        Ir para o conteúdo principal
+      </SkipToContent>
+      <HeaderName href="#/" prefix="ZTE">
         Contas de usuário
       </HeaderName>
       <HeaderGlobalBar>

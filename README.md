@@ -13,6 +13,8 @@ Todo o sistema roda no **Google Apps Script**:
 
 - Cadastro com nome completo, CPF, RG, data de nascimento, nome da mãe, telefone, e-mail, endereço, CEP e CNH/RG com CPF.
 - Listagem com busca por nome, CPF, RG, e-mail, telefone e demais dados.
+- Página de detalhes da conta com todos os dados cadastrados, edição e exclusão.
+- Seção de projetos na página de detalhes, com nome do projeto e validade do cadastro.
 - Filtros por status e perfil de acesso.
 - Ordenação por coluna e paginação.
 - Criação e edição de contas em modal com fluxo em três etapas e validação por etapa.
@@ -48,6 +50,7 @@ Todo o sistema roda no **Google Apps Script**:
 │   ├── src/api/            # Clientes google.script.run, REST e demonstração
 │   ├── src/components/
 │   ├── src/hooks/
+│   ├── src/pages/          # Listagem e detalhes da conta
 │   ├── src/styles/
 │   ├── src/utils/
 │   └── vite.config.ts      # Gera apps-script/Index.html automaticamente
@@ -74,10 +77,22 @@ Na primeira execução, se não existir uma planilha configurada, o Apps Script 
 A aba segue este formato:
 
 ```text
-id | name | cpf | rg | birthDate | motherName | email | phone | address | zipCode | document | username | role | status | createdAt | updatedAt
+id | name | cpf | rg | birthDate | motherName | email | phone | address | zipCode | document | username | role | status | createdAt | updatedAt | projects
 ```
 
-Planilhas criadas por versões anteriores são migradas automaticamente: os campos antigos são preservados e as novas colunas são adicionadas com valores vazios.
+A coluna `projects` armazena um JSON com os projetos do usuário:
+
+```json
+[
+  {
+    "id": "uuid-do-projeto",
+    "name": "Expansão 5G — São Paulo",
+    "validUntil": "2027-06-30"
+  }
+]
+```
+
+Planilhas criadas por versões anteriores são migradas automaticamente: os campos antigos são preservados e a coluna de projetos é adicionada com uma lista vazia.
 
 Para usar uma planilha existente, informe o ID dela em `SPREADSHEET_ID`. Se a primeira linha já existir, ela precisa ter exatamente esses cabeçalhos, nesta ordem.
 
@@ -180,7 +195,7 @@ Ações via `POST` com `Content-Type: text/plain;charset=utf-8`:
 | --- | --- |
 | `health` | — |
 | `list` | — |
-| `create` | `name`, `cpf`, `rg`, `birthDate`, `motherName`, `email`, `phone`, `address`, `zipCode`, `document`, `username`, `role`, `status` |
+| `create` | `name`, `cpf`, `rg`, `birthDate`, `motherName`, `email`, `phone`, `address`, `zipCode`, `document`, `username`, `role`, `status`, `projects` |
 | `update` | Mesmos campos de `create` + `id` |
 | `delete` | `id` |
 
@@ -225,6 +240,8 @@ Status aceitos: `Ativo`, `Inativo`, `Bloqueado`.
 - `document`: obrigatório (CNH ou RG com CPF).
 - `email`, `username` e `cpf` não podem se repetir.
 - `phone`, `address` e `motherName` são obrigatórios.
+- Cada projeto exige `name` e `validUntil` (`AAAA-MM-DD`). A validade pode estar no passado para representar um projeto vencido.
+- O usuário pode ter no máximo 50 projetos.
 
 ## Design system
 

@@ -28,10 +28,33 @@ var USER_SHEET_HEADERS = [
   'status',
   'createdAt',
   'updatedAt',
+  'projects',
 ];
 
 /**
- * Estrutura usada pelas versões anteriores. Serve para migrar automaticamente
+ * Estrutura imediatamente anterior, sem a coluna de projetos.
+ */
+var PREVIOUS_USER_SHEET_HEADERS = [
+  'id',
+  'name',
+  'cpf',
+  'rg',
+  'birthDate',
+  'motherName',
+  'email',
+  'phone',
+  'address',
+  'zipCode',
+  'document',
+  'username',
+  'role',
+  'status',
+  'createdAt',
+  'updatedAt',
+];
+
+/**
+ * Estrutura usada pelas primeiras versões. Serve para migrar automaticamente
  * a planilha sem perder os cadastros já existentes.
  */
 var LEGACY_USER_SHEET_HEADERS = [
@@ -220,6 +243,11 @@ function ensureHeaders_(sheet) {
     return;
   }
 
+  if (headersMatch_(currentHeaders, PREVIOUS_USER_SHEET_HEADERS)) {
+    migrateProjectsColumn_(sheet);
+    return;
+  }
+
   if (headersMatch_(currentHeaders, LEGACY_USER_SHEET_HEADERS)) {
     migrateLegacySheet_(sheet);
     return;
@@ -251,6 +279,38 @@ function headersMatch_(actualHeaders, expectedHeaders) {
     .every(function (value) {
       return value === '';
     });
+}
+
+/**
+ * Adiciona a coluna "projects" a planilhas criadas antes do recurso de
+ * projetos, preservando todos os dados existentes.
+ */
+function migrateProjectsColumn_(sheet) {
+  var lastRow = sheet.getLastRow();
+  var projectColumn = USER_SHEET_HEADERS.indexOf('projects') + 1;
+
+  sheet.getRange(1, projectColumn).setValue('projects');
+
+  if (lastRow >= 2) {
+    var emptyProjects = [];
+
+    for (var row = 2; row <= lastRow; row += 1) {
+      emptyProjects.push(['[]']);
+    }
+
+    sheet
+      .getRange(2, projectColumn, lastRow - 1, 1)
+      .setValues(emptyProjects);
+  }
+
+  formatHeader_(sheet);
+  Logger.log(
+    'Aba "' +
+      sheet.getName() +
+      '" atualizada com a coluna de projetos (' +
+      Math.max(lastRow - 1, 0) +
+      ' registro(s) preservado(s)).'
+  );
 }
 
 function migrateLegacySheet_(sheet) {
@@ -306,10 +366,12 @@ function formatHeader_(sheet) {
   var maxRows = Math.max(sheet.getMaxRows(), 2);
   var birthDateColumn = USER_SHEET_HEADERS.indexOf('birthDate') + 1;
   var createdAtColumn = USER_SHEET_HEADERS.indexOf('createdAt') + 1;
+  var projectsColumn = USER_SHEET_HEADERS.indexOf('projects') + 1;
 
-  // Mantém datas e timestamps como texto para preservar o formato ISO 8601.
+  // Mantém datas, timestamps e o JSON de projetos como texto.
   sheet.getRange(1, birthDateColumn, maxRows, 1).setNumberFormat('@');
   sheet.getRange(1, createdAtColumn, maxRows, 2).setNumberFormat('@');
+  sheet.getRange(1, projectsColumn, maxRows, 1).setNumberFormat('@');
 }
 
 function userToRow_(user) {
@@ -330,6 +392,7 @@ function userToRow_(user) {
     user.status,
     user.createdAt,
     user.updatedAt,
+    JSON.stringify(user.projects || []),
   ];
 }
 
@@ -351,7 +414,44 @@ function rowToUser_(row) {
     status: asString_(row[13]),
     createdAt: asIsoString_(row[14]),
     updatedAt: asIsoString_(row[15]),
+    projects: parseProjects_(row[16]),
   };
+}
+
+function parseProjects_(value) {
+  if (!value) {
+    return [];
+  }
+
+  var parsed = value;
+
+  if (typeof value === 'string') {
+    try {
+      parsed = JSON.parse(value);
+    } catch (error) {
+      return [];
+    }
+  }
+
+  if (!Array.isArray(parsed)) {
+    return [];
+  }
+
+  return parsed
+    .map(function (project, index) {
+      if (!project || typeof project !== 'object') {
+        return null;
+      }
+
+      return {
+        id: String(project.id || 'project-' + index),
+        name: String(project.name || '').trim(),
+        validUntil: String(project.validUntil || '').slice(0, 10),
+      };
+    })
+    .filter(function (project) {
+      return project && project.name !== '';
+    });
 }
 
 function asString_(value) {

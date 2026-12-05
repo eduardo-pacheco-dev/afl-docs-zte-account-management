@@ -1,22 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Button, InlineNotification, Theme } from '@carbon/react';
+import { useEffect, useState } from 'react';
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { Theme } from '@carbon/react';
 import { AppHeader } from './components/AppHeader';
 import { DeleteUserModal } from './components/DeleteUserModal';
-import { PageHeader } from './components/PageHeader';
-import { StatsTiles } from './components/StatsTiles';
 import { Toasts } from './components/Toasts';
 import { UserFormModal } from './components/UserFormModal';
-import { UsersTable } from './components/UsersTable';
 import { useToasts } from './hooks/useToasts';
 import { useUsers } from './hooks/useUsers';
-import { isMockMode } from './config';
-import { computeStats, filterUsers } from './utils/user';
-import type {
-  RoleFilter,
-  StatusFilter,
-  User,
-  UserInput,
-} from './types/user';
+import { UserDetailsPage } from './pages/UserDetailsPage';
+import { UsersListPage } from './pages/UsersListPage';
+import type { User, UserInput, UserProject } from './types/user';
+import { toUserInput } from './utils/user';
 
 export default function App() {
   const {
@@ -31,33 +25,16 @@ export default function App() {
     deleteUser,
   } = useUsers();
   const { toasts, pushToast, dismissToast } = useToasts();
-
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
-  const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const navigate = useNavigate();
+  const location = useLocation();
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [deletingUser, setDeletingUser] = useState<User | null>(null);
 
-  const filteredUsers = useMemo(
-    () => filterUsers(users, search, statusFilter, roleFilter),
-    [users, search, statusFilter, roleFilter]
-  );
-
-  const stats = useMemo(() => computeStats(users), [users]);
-
-  const pageCount = Math.max(1, Math.ceil(filteredUsers.length / pageSize));
-
   useEffect(() => {
-    setPage(1);
-  }, [search, statusFilter, roleFilter, pageSize]);
-
-  useEffect(() => {
-    setPage((current) => Math.min(current, pageCount));
-  }, [pageCount]);
+    window.scrollTo({ top: 0 });
+  }, [location.pathname]);
 
   const openCreate = () => {
     setEditingUser(null);
@@ -88,6 +65,18 @@ export default function App() {
     );
   };
 
+  const handleUpdateProjects = async (
+    user: User,
+    projects: UserProject[]
+  ) => {
+    await updateUser(user.id, { ...toUserInput(user), projects });
+    pushToast(
+      'success',
+      'Projetos atualizados',
+      `Os projetos de ${user.name} foram atualizados.`
+    );
+  };
+
   const handleDelete = async (user: User) => {
     await deleteUser(user.id);
     pushToast(
@@ -95,6 +84,10 @@ export default function App() {
       'Conta excluída',
       `A conta de ${user.name} foi removida da plataforma.`
     );
+
+    if (location.pathname.startsWith('/usuarios/')) {
+      navigate('/');
+    }
   };
 
   return (
@@ -110,50 +103,45 @@ export default function App() {
           id="main-content"
           className="app-main"
           aria-busy={loading || refreshing}
+          tabIndex={-1}
         >
-          <div className="page-shell">
-            <PageHeader isMockMode={isMockMode} onCreate={openCreate} />
-
-            <StatsTiles stats={stats} loading={loading} />
-
-            {loadError ? (
-              <div className="load-error">
-                <InlineNotification
-                  kind="error"
-                  lowContrast
-                  hideCloseButton
-                  title="Não foi possível carregar as contas"
-                  subtitle={loadError}
+          <Routes>
+            <Route
+              path="/"
+              element={
+                <UsersListPage
+                  users={users}
+                  loading={loading}
+                  refreshing={refreshing}
+                  loadError={loadError}
+                  onRefresh={() => void refresh()}
+                  onReload={() => void reload()}
+                  onCreate={openCreate}
+                  onEdit={openEdit}
+                  onDelete={setDeletingUser}
+                  onViewDetails={(user) => navigate(`/usuarios/${user.id}`)}
                 />
-                <Button kind="ghost" size="sm" onClick={() => void reload()}>
-                  Tentar novamente
-                </Button>
-              </div>
-            ) : null}
-
-            <UsersTable
-              users={filteredUsers}
-              totalUsers={users.length}
-              search={search}
-              statusFilter={statusFilter}
-              roleFilter={roleFilter}
-              page={page}
-              pageSize={pageSize}
-              loading={loading}
-              refreshing={refreshing}
-              onSearchChange={setSearch}
-              onStatusChange={setStatusFilter}
-              onRoleChange={setRoleFilter}
-              onPageChange={(nextPage, nextPageSize) => {
-                setPage(nextPage);
-                setPageSize(nextPageSize);
-              }}
-              onRefresh={() => void refresh()}
-              onCreate={openCreate}
-              onEdit={openEdit}
-              onDelete={setDeletingUser}
+              }
             />
-          </div>
+
+            <Route
+              path="/usuarios/:userId"
+              element={
+                <UserDetailsPage
+                  users={users}
+                  loading={loading}
+                  loadError={loadError}
+                  onBack={() => navigate('/')}
+                  onReload={() => void reload()}
+                  onEdit={openEdit}
+                  onDelete={setDeletingUser}
+                  onUpdateProjects={handleUpdateProjects}
+                />
+              }
+            />
+
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
         </main>
       </Theme>
 

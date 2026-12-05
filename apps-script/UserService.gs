@@ -47,6 +47,7 @@ var UserService = {
         username: normalized.username,
         role: normalized.role,
         status: normalized.status,
+        projects: normalized.projects,
         createdAt: now,
         updatedAt: now,
       };
@@ -96,6 +97,7 @@ var UserService = {
         username: normalized.username,
         role: normalized.role,
         status: normalized.status,
+        projects: normalized.projects,
         createdAt: current.createdAt,
         updatedAt: new Date().toISOString(),
       };
@@ -145,6 +147,7 @@ function normalizeUserInput_(input) {
   var username = requireText_(data.username, 'login', 3, 60);
   var role = requireText_(data.role, 'perfil', 1, 40);
   var status = requireText_(data.status, 'status', 1, 20);
+  var projects = normalizeProjects_(data.projects);
 
   if (!EMAIL_PATTERN.test(email)) {
     throw new ApiError_(
@@ -188,7 +191,95 @@ function normalizeUserInput_(input) {
     username: username,
     role: role,
     status: status,
+    projects: projects,
   };
+}
+
+function normalizeProjects_(value) {
+  if (value === null || value === undefined || value === '') {
+    return [];
+  }
+
+  if (!Array.isArray(value)) {
+    throw new ApiError_(
+      'VALIDATION',
+      'A lista de projetos deve ser um array.'
+    );
+  }
+
+  if (value.length > 50) {
+    throw new ApiError_(
+      'VALIDATION',
+      'O usuário pode participar de no máximo 50 projetos.'
+    );
+  }
+
+  var seenIds = {};
+
+  return value.map(function (project) {
+    var data = project || {};
+    var name = requireText_(data.name, 'nome do projeto', 2, 120);
+    var validUntil = normalizeProjectValidity_(data.validUntil);
+    var id = data.id ? String(data.id) : Utilities.getUuid();
+
+    if (Object.prototype.hasOwnProperty.call(seenIds, id)) {
+      id = Utilities.getUuid();
+    }
+
+    seenIds[id] = true;
+
+    return {
+      id: id,
+      name: name,
+      validUntil: validUntil,
+    };
+  });
+}
+
+function normalizeProjectValidity_(value) {
+  var text = value === null || value === undefined ? '' : String(value).trim();
+  var isoMatch = ISO_DATE_PATTERN.exec(text);
+  var brMatch = BR_DATE_PATTERN.exec(text);
+  var year;
+  var month;
+  var day;
+
+  if (isoMatch) {
+    year = Number(isoMatch[1]);
+    month = Number(isoMatch[2]);
+    day = Number(isoMatch[3]);
+  } else if (brMatch) {
+    day = Number(brMatch[1]);
+    month = Number(brMatch[2]);
+    year = Number(brMatch[3]);
+  } else {
+    throw new ApiError_(
+      'VALIDATION',
+      'Informe a validade do projeto no formato AAAA-MM-DD.'
+    );
+  }
+
+  var date = new Date(year, month - 1, day);
+
+  if (
+    date.getFullYear() !== year ||
+    date.getMonth() !== month - 1 ||
+    date.getDate() !== day ||
+    year < 1900
+  ) {
+    throw new ApiError_(
+      'VALIDATION',
+      'Informe uma validade de projeto válida.'
+    );
+  }
+
+  return (
+    String(year).padStart(4, '0') +
+    '-' +
+    String(month).padStart(2, '0') +
+    '-' +
+    String(day).padStart(2, '0')
+  );
 }
 
 function assertUniqueUser_(users, candidate, ignoredId) {

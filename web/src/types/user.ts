@@ -12,6 +12,12 @@ export const USER_STATUSES = ['Ativo', 'Inativo', 'Bloqueado'] as const;
 
 export type UserStatus = (typeof USER_STATUSES)[number];
 
+export interface UserProject {
+  id: string;
+  name: string;
+  validUntil: string;
+}
+
 export interface User {
   id: string;
   name: string;
@@ -27,6 +33,7 @@ export interface User {
   username: string;
   role: UserRole;
   status: UserStatus;
+  projects: UserProject[];
   createdAt: string;
   updatedAt: string;
 }

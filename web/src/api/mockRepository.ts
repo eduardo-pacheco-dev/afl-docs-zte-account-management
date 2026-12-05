@@ -2,7 +2,7 @@ import type { User, UserInput } from '../types/user';
 import { ApiClientError, type UserRepository } from './types';
 import { onlyDigits } from '../utils/user';
 
-const STORAGE_KEY = 'zte-account-management:users:v2';
+const STORAGE_KEY = 'zte-account-management:users:v3';
 const NETWORK_DELAY_MS = 220;
 
 const SEED_USERS: Array<
@@ -21,6 +21,7 @@ const SEED_USERS: Array<
     | 'username'
     | 'role'
     | 'status'
+    | 'projects'
   >
 > = [
   {
@@ -37,6 +38,18 @@ const SEED_USERS: Array<
     username: 'ana.souza',
     role: 'Administrador',
     status: 'Ativo',
+    projects: [
+      {
+        id: 'project-ana-1',
+        name: 'Expansão 5G — São Paulo',
+        validUntil: '2027-06-30',
+      },
+      {
+        id: 'project-ana-2',
+        name: 'Modernização do NOC',
+        validUntil: '2027-03-15',
+      },
+    ],
   },
   {
     name: 'Bruno Carvalho',
@@ -52,6 +65,13 @@ const SEED_USERS: Array<
     username: 'bruno.carvalho',
     role: 'Supervisor',
     status: 'Ativo',
+    projects: [
+      {
+        id: 'project-bruno-1',
+        name: 'Suporte NOC 2026',
+        validUntil: '2027-01-31',
+      },
+    ],
   },
   {
     name: 'Camila Ferreira',
@@ -67,6 +87,18 @@ const SEED_USERS: Array<
     username: 'camila.ferreira',
     role: 'Operador',
     status: 'Ativo',
+    projects: [
+      {
+        id: 'project-camila-1',
+        name: 'Monitoramento de Redes',
+        validUntil: '2027-08-31',
+      },
+      {
+        id: 'project-camila-2',
+        name: 'Piloto de Campo — Interior',
+        validUntil: '2026-11-30',
+      },
+    ],
   },
   {
     name: 'Diego Martins',
@@ -82,6 +114,7 @@ const SEED_USERS: Array<
     username: 'diego.martins',
     role: 'Auditor',
     status: 'Inativo',
+    projects: [],
   },
   {
     name: 'Elisa Nogueira',
@@ -97,6 +130,13 @@ const SEED_USERS: Array<
     username: 'elisa.nogueira',
     role: 'Visualizador',
     status: 'Ativo',
+    projects: [
+      {
+        id: 'project-elisa-1',
+        name: 'Planejamento de Capacidade',
+        validUntil: '2027-12-31',
+      },
+    ],
   },
   {
     name: 'Felipe Ramos',
@@ -112,6 +152,13 @@ const SEED_USERS: Array<
     username: 'felipe.ramos',
     role: 'Operador',
     status: 'Bloqueado',
+    projects: [
+      {
+        id: 'project-felipe-1',
+        name: 'Field Service — Sudeste',
+        validUntil: '2027-02-28',
+      },
+    ],
   },
   {
     name: 'Gabriela Lima',
@@ -127,6 +174,18 @@ const SEED_USERS: Array<
     username: 'gabriela.lima',
     role: 'Supervisor',
     status: 'Ativo',
+    projects: [
+      {
+        id: 'project-gabriela-1',
+        name: 'Engenharia de Rede — Nordeste',
+        validUntil: '2027-05-31',
+      },
+      {
+        id: 'project-gabriela-2',
+        name: 'Comissionamento de Sites',
+        validUntil: '2027-09-30',
+      },
+    ],
   },
 ];
 

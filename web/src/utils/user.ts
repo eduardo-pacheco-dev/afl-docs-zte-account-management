@@ -126,6 +126,19 @@ export function toIsoDateOnly(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
+export function isProjectExpired(validUntil: string): boolean {
+  const date = parseDateOnly(validUntil);
+
+  if (!date) {
+    return false;
+  }
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  return date < today;
+}
+
 export function formatDateOnlyForDisplay(value: string): string {
   const date = parseDateOnly(value);
 
@@ -185,6 +198,7 @@ export function filterUsers(
         user.username,
         user.role,
         user.status,
+        user.projects.map((project) => project.name).join(' '),
         onlyDigits(user.cpf),
         onlyDigits(user.zipCode),
         onlyDigits(user.phone),
@@ -358,6 +372,7 @@ export function toUserInput(user: User): UserInput {
     username: user.username,
     role: user.role,
     status: user.status,
+    projects: user.projects ?? [],
   };
 }
 
@@ -376,6 +391,7 @@ export function emptyUserInput(): UserInput {
     username: '',
     role: 'Operador',
     status: 'Ativo',
+    projects: [],
   };
 }
 

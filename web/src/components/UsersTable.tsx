@@ -50,6 +50,7 @@ interface UsersTableProps {
   onCreate: () => void;
   onEdit: (user: User) => void;
   onDelete: (user: User) => void;
+  onViewDetails: (user: User) => void;
 }
 
 const headers: DataTableHeader[] = [
@@ -83,6 +84,7 @@ export function UsersTable({
   onCreate,
   onEdit,
   onDelete,
+  onViewDetails,
 }: UsersTableProps) {
   const rows = users.map((user) => ({
     id: user.id,
@@ -276,7 +278,13 @@ export function UsersTable({
                                   {userInitials(user.name)}
                                 </span>
                                 <div className="user-cell__content">
-                                  <p className="user-cell__name">{user.name}</p>
+                                  <button
+                                    type="button"
+                                    className="user-cell__name user-cell__name--link"
+                                    onClick={() => onViewDetails(user)}
+                                  >
+                                    {user.name}
+                                  </button>
                                   <p className="user-cell__email">
                                     {user.email}
                                   </p>
@@ -314,6 +322,10 @@ export function UsersTable({
                                 iconDescription={`Ações para ${user.name}`}
                                 onClick={(event) => event.stopPropagation()}
                               >
+                                <OverflowMenuItem
+                                  itemText="Ver detalhes"
+                                  onClick={() => onViewDetails(user)}
+                                />
                                 <OverflowMenuItem
                                   itemText="Editar conta"
                                   onClick={() => onEdit(user)}
