@@ -1,0 +1,23 @@
+# Dependências
+node_modules/
+
+# Build
+dist/
+dist-ssr/
+
+# Variáveis de ambiente locais
+.env
+.env.local
+.env.*.local
+
+# Google Apps Script
+.clasprc.json
+# Gerado por `cd web && npm run build`
+/apps-script/Index.html
+
+# Editor / SO
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+*.log
