@@ -8,6 +8,8 @@ import {
 import {
   DatePicker,
   DatePickerInput,
+  FileUploaderDropContainer,
+  FileUploaderItem,
   InlineNotification,
   Modal,
   ProgressIndicator,
@@ -17,9 +19,15 @@ import {
   TextArea,
   TextInput,
 } from '@carbon/react';
-import type { User, UserInput } from '../types/user';
+import type { User, UserDocumentFile, UserInput } from '../types/user';
 import { USER_ROLES, USER_STATUSES } from '../types/user';
 import { getErrorMessage } from '../api/types';
+import {
+  formatFileSize,
+  IDENTITY_DOCUMENT_ACCEPT,
+  MAX_IDENTITY_DOCUMENT_BYTES,
+  validateIdentityDocument,
+} from '../utils/file';
 import {
   emptyUserInput,
   formatCpf,
@@ -77,6 +85,7 @@ interface UserFormModalProps {
   users: User[];
   onClose: () => void;
   onSubmit: (input: UserInput) => Promise<void>;
+  onUploadDocument: (file: File) => Promise<UserDocumentFile>;
 }
 
 export function UserFormModal({
@@ -85,12 +94,19 @@ export function UserFormModal({
   users,
   onClose,
   onSubmit,
+  onUploadDocument,
 }: UserFormModalProps) {
   const [values, setValues] = useState<UserInput>(emptyUserInput);
   const [errors, setErrors] = useState<UserFormErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [currentStep, setCurrentStep] = useState(0);
+  const [documentFile, setDocumentFile] = useState<UserDocumentFile | null>(
+    null
+  );
+  const [pendingDocument, setPendingDocument] = useState<File | null>(null);
+  const [documentError, setDocumentError] = useState<string | null>(null);
+  const [uploaderKey, setUploaderKey] = useState(0);
   const stepTopRef = useRef<HTMLDivElement>(null);
 
   const birthDateValue = useMemo(
@@ -110,6 +126,10 @@ export function UserFormModal({
     setSubmitError(null);
     setSubmitting(false);
     setCurrentStep(0);
+    setDocumentFile(user?.documentFile ?? null);
+    setPendingDocument(null);
+    setDocumentError(null);
+    setUploaderKey((key) => key + 1);
   }, [open, user]);
 
   useEffect(() => {
@@ -155,6 +175,7 @@ export function UserFormModal({
     zipCode: formatZipCode(values.zipCode),
     document: values.document.trim(),
     username: values.username.trim(),
+    documentFile,
   });
 
   const validateCurrentStep = (normalized: UserInput) => {
@@ -223,7 +244,16 @@ export function UserFormModal({
     setSubmitError(null);
 
     try {
-      await onSubmit(normalized);
+      let uploadedDocument = documentFile;
+
+      if (pendingDocument) {
+        uploadedDocument = await onUploadDocument(pendingDocument);
+      }
+
+      await onSubmit({
+        ...normalized,
+        documentFile: uploadedDocument,
+      });
       onClose();
     } catch (error) {
       setSubmitError(getErrorMessage(error));
@@ -459,6 +489,88 @@ export function UserFormModal({
               maxLength={120}
               required
             />
+          </div>
+
+          <div className="form-field form-field--full">
+            <p className="document-uploader__label">
+              Documento de identidade
+            </p>
+            <p className="document-uploader__description">
+              Envie o documento em PDF, JPG ou PNG, com até 5 MB.
+            </p>
+
+            <FileUploaderDropContainer
+              key={uploaderKey}
+              id="user-document-upload"
+              labelText="Arraste o documento ou clique para enviar"
+              accept={IDENTITY_DOCUMENT_ACCEPT}
+              maxFileSize={MAX_IDENTITY_DOCUMENT_BYTES}
+              multiple={false}
+              onAddFiles={(_event, { addedFiles }) => {
+                const file = addedFiles[0];
+
+                if (!file) {
+                  return;
+                }
+
+                const error = validateIdentityDocument(file);
+
+                if (error) {
+                  setDocumentError(error);
+                  return;
+                }
+
+                setDocumentError(null);
+                setPendingDocument(file);
+              }}
+            />
+
+            {documentError ? (
+              <InlineNotification
+                kind="error"
+                lowContrast
+                hideCloseButton
+                title="Arquivo inválido"
+                subtitle={documentError}
+                className="document-uploader__notification"
+              />
+            ) : null}
+
+            {pendingDocument ? (
+              <>
+                <FileUploaderItem
+                  uuid="pending-identity-document"
+                  name={pendingDocument.name}
+                  status="edit"
+                  iconDescription="Remover documento selecionado"
+                  onDelete={() => {
+                    setPendingDocument(null);
+                    setUploaderKey((key) => key + 1);
+                  }}
+                />
+                <p className="document-uploader__hint">
+                  {formatFileSize(pendingDocument.size)} · o arquivo será
+                  enviado ao salvar o cadastro.
+                </p>
+              </>
+            ) : documentFile ? (
+              <>
+                <FileUploaderItem
+                  uuid={documentFile.id}
+                  name={documentFile.name}
+                  status="complete"
+                  iconDescription="Remover documento atual"
+                  onDelete={() => {
+                    setDocumentFile(null);
+                    setUploaderKey((key) => key + 1);
+                  }}
+                />
+                <p className="document-uploader__hint">
+                  {formatFileSize(documentFile.size)} · documento atual. Selecione
+                  outro arquivo para substituir.
+                </p>
+              </>
+            ) : null}
           </div>
 
           <div className="form-field form-field--full">

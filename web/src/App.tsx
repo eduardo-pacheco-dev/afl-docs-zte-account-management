@@ -9,7 +9,14 @@ import { useToasts } from './hooks/useToasts';
 import { useUsers } from './hooks/useUsers';
 import { UserDetailsPage } from './pages/UserDetailsPage';
 import { UsersListPage } from './pages/UsersListPage';
-import type { User, UserInput, UserProject } from './types/user';
+import type {
+  User,
+  UserDocumentFile,
+  UserInput,
+  UserProject,
+} from './types/user';
+import { getErrorMessage } from './api/types';
+import { downloadDocumentFile } from './utils/file';
 import { toUserInput } from './utils/user';
 
 export default function App() {
@@ -23,6 +30,8 @@ export default function App() {
     createUser,
     updateUser,
     deleteUser,
+    uploadDocument,
+    getDocumentFile,
   } = useUsers();
   const { toasts, pushToast, dismissToast } = useToasts();
   const navigate = useNavigate();
@@ -86,6 +95,19 @@ export default function App() {
     );
   };
 
+  const handleDownloadDocument = async (documentFile: UserDocumentFile) => {
+    try {
+      const content = await getDocumentFile(documentFile.id);
+      downloadDocumentFile(content);
+    } catch (error) {
+      pushToast(
+        'error',
+        'Não foi possível baixar o documento',
+        getErrorMessage(error)
+      );
+    }
+  };
+
   const handleDelete = async (user: User) => {
     await deleteUser(user.id);
     pushToast(
@@ -146,6 +168,7 @@ export default function App() {
                   onDelete={setDeletingUser}
                   onUpdateProjects={handleUpdateProjects}
                   onUpdatePassword={handleUpdatePassword}
+                  onDownloadDocument={handleDownloadDocument}
                 />
               }
             />
@@ -161,6 +184,7 @@ export default function App() {
         users={users}
         onClose={() => setFormOpen(false)}
         onSubmit={handleSave}
+        onUploadDocument={uploadDocument}
       />
 
       <DeleteUserModal

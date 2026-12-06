@@ -1,8 +1,17 @@
-import type { User, UserInput } from '../types/user';
+import type {
+  DocumentFileContent,
+  User,
+  UserDocumentFile,
+  UserInput,
+} from '../types/user';
 import { ApiClientError, type UserRepository } from './types';
 import { onlyDigits } from '../utils/user';
+import {
+  fileToDataUrl,
+  resolveDocumentMimeType,
+} from '../utils/file';
 
-const STORAGE_KEY = 'zte-account-management:users:v4';
+const STORAGE_KEY = 'zte-account-management:users:v5';
 const NETWORK_DELAY_MS = 220;
 
 const SEED_USERS: Array<
@@ -211,6 +220,7 @@ function createSeedUsers(): User[] {
     return {
       ...seed,
       id: `demo-${index + 1}`,
+      documentFile: null,
       createdAt,
       updatedAt,
     };
@@ -237,6 +247,7 @@ function createId(): string {
  */
 export class MockUserRepository implements UserRepository {
   private memoryFallback: User[] | null = null;
+  private documents = new Map<string, DocumentFileContent>();
 
   async list(): Promise<User[]> {
     await wait();
@@ -294,6 +305,45 @@ export class MockUserRepository implements UserRepository {
 
     this.write(users.filter((user) => user.id !== id));
     return removed;
+  }
+
+  async uploadDocument(file: File): Promise<UserDocumentFile> {
+    await wait();
+    const dataUrl = await fileToDataUrl(file);
+    const separatorIndex = dataUrl.indexOf(',');
+    const dataBase64 =
+      separatorIndex >= 0 ? dataUrl.slice(separatorIndex + 1) : '';
+    const mimeType = resolveDocumentMimeType(file) || file.type;
+    const id = createId();
+    const documentFile: UserDocumentFile = {
+      id,
+      name: file.name,
+      mimeType,
+      size: file.size,
+      uploadedAt: new Date().toISOString(),
+    };
+
+    this.documents.set(id, {
+      name: file.name,
+      mimeType,
+      dataBase64,
+    });
+
+    return documentFile;
+  }
+
+  async getDocumentFile(id: string): Promise<DocumentFileContent> {
+    await wait();
+    const documentFile = this.documents.get(id);
+
+    if (!documentFile) {
+      throw new ApiClientError(
+        'O arquivo não está disponível no modo demonstração após recarregar a página.',
+        'NOT_FOUND'
+      );
+    }
+
+    return documentFile;
   }
 
   private assertUnique(

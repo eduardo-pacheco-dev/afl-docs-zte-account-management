@@ -374,6 +374,7 @@ export function toUserInput(user: User): UserInput {
     status: user.status,
     projects: user.projects ?? [],
     password: user.password ?? '',
+    documentFile: user.documentFile ?? null,
   };
 }
 
@@ -394,6 +395,7 @@ export function emptyUserInput(): UserInput {
     status: 'Ativo',
     projects: [],
     password: '',
+    documentFile: null,
   };
 }
 

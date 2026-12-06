@@ -69,6 +69,18 @@ function apiDelete(id) {
   });
 }
 
+function apiUploadDocument(base64Data, fileName, mimeType) {
+  return runServerAction_(function () {
+    return DocumentService.upload(base64Data, fileName, mimeType);
+  });
+}
+
+function apiGetDocumentFile(fileId) {
+  return runServerAction_(function () {
+    return DocumentService.getFile(fileId);
+  });
+}
+
 function runServerAction_(callback) {
   try {
     return {
@@ -134,6 +146,16 @@ function handleApiRequest_(request) {
         break;
       case 'delete':
         data = UserService.remove(payload.id);
+        break;
+      case 'uploadDocument':
+        data = DocumentService.upload(
+          payload.dataBase64,
+          payload.fileName,
+          payload.mimeType
+        );
+        break;
+      case 'getDocumentFile':
+        data = DocumentService.getFile(payload.id);
         break;
       default:
         throw new ApiError_(

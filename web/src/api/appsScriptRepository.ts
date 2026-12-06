@@ -1,5 +1,14 @@
-import type { User, UserInput } from '../types/user';
+import type {
+  DocumentFileContent,
+  User,
+  UserDocumentFile,
+  UserInput,
+} from '../types/user';
 import { apiConfig } from '../config';
+import {
+  fileToBase64,
+  resolveDocumentMimeType,
+} from '../utils/file';
 import { ApiClientError, type UserRepository } from './types';
 
 interface ApiEnvelope<T> {
@@ -36,6 +45,20 @@ export class AppsScriptUserRepository implements UserRepository {
 
   remove(id: string): Promise<User> {
     return this.request<User>('delete', { id });
+  }
+
+  async uploadDocument(file: File): Promise<UserDocumentFile> {
+    const dataBase64 = await fileToBase64(file);
+
+    return this.request<UserDocumentFile>('uploadDocument', {
+      dataBase64,
+      fileName: file.name,
+      mimeType: resolveDocumentMimeType(file),
+    });
+  }
+
+  getDocumentFile(id: string): Promise<DocumentFileContent> {
+    return this.request<DocumentFileContent>('getDocumentFile', { id });
   }
 
   private async request<T>(action: string, payload: unknown = {}): Promise<T> {

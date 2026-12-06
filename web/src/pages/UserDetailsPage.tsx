@@ -14,6 +14,7 @@ import {
 import {
   Add,
   ArrowLeft,
+  Download,
   Edit,
   TrashCan,
   View,
@@ -22,7 +23,12 @@ import {
 import { PasswordFormModal } from '../components/PasswordFormModal';
 import { ProjectDeleteModal } from '../components/ProjectDeleteModal';
 import { ProjectFormModal } from '../components/ProjectFormModal';
-import type { User, UserProject } from '../types/user';
+import type {
+  User,
+  UserDocumentFile,
+  UserProject,
+} from '../types/user';
+import { formatFileSize } from '../utils/file';
 import {
   formatDateOnlyForDisplay,
   formatDateTime,
@@ -41,6 +47,7 @@ interface UserDetailsPageProps {
   onDelete: (user: User) => void;
   onUpdateProjects: (user: User, projects: UserProject[]) => Promise<void>;
   onUpdatePassword: (user: User, password: string) => Promise<void>;
+  onDownloadDocument: (documentFile: UserDocumentFile) => Promise<void>;
 }
 
 interface DetailItemProps {
@@ -67,6 +74,7 @@ export function UserDetailsPage({
   onDelete,
   onUpdateProjects,
   onUpdatePassword,
+  onDownloadDocument,
 }: UserDetailsPageProps) {
   const { userId } = useParams<{ userId: string }>();
   const user = users.find((candidate) => candidate.id === userId);
@@ -279,6 +287,36 @@ export function UserDetailsPage({
             <dl className="details-list">
               <DetailItem label="CNH ou RG com CPF">
                 {user.document}
+              </DetailItem>
+
+              <DetailItem label="Arquivo do documento">
+                {user.documentFile ? (
+                  <div className="document-file-display">
+                    <span className="details-code">
+                      {user.documentFile.name}
+                    </span>
+                    <span className="document-file-display__meta">
+                      {formatFileSize(user.documentFile.size)} ·{' '}
+                      {formatDateTime(user.documentFile.uploadedAt)}
+                    </span>
+                    <Button
+                      kind="ghost"
+                      size="sm"
+                      renderIcon={Download}
+                      onClick={() => {
+                        if (user.documentFile) {
+                          void onDownloadDocument(user.documentFile);
+                        }
+                      }}
+                    >
+                      Baixar documento
+                    </Button>
+                  </div>
+                ) : (
+                  <span className="details-password-empty">
+                    Nenhum arquivo enviado
+                  </span>
+                )}
               </DetailItem>
             </dl>
           </Tile>

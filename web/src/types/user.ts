@@ -18,6 +18,20 @@ export interface UserProject {
   validUntil: string;
 }
 
+export interface UserDocumentFile {
+  id: string;
+  name: string;
+  mimeType: string;
+  size: number;
+  uploadedAt: string;
+}
+
+export interface DocumentFileContent {
+  name: string;
+  mimeType: string;
+  dataBase64: string;
+}
+
 export interface User {
   id: string;
   name: string;
@@ -35,6 +49,7 @@ export interface User {
   status: UserStatus;
   projects: UserProject[];
   password: string;
+  documentFile: UserDocumentFile | null;
   createdAt: string;
   updatedAt: string;
 }

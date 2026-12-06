@@ -49,6 +49,7 @@ var UserService = {
         status: normalized.status,
         projects: normalized.projects,
         password: normalized.password,
+        documentFile: normalized.documentFile,
         createdAt: now,
         updatedAt: now,
       };
@@ -100,6 +101,7 @@ var UserService = {
         status: normalized.status,
         projects: normalized.projects,
         password: normalized.password,
+        documentFile: normalized.documentFile,
         createdAt: current.createdAt,
         updatedAt: new Date().toISOString(),
       };
@@ -151,6 +153,7 @@ function normalizeUserInput_(input) {
   var status = requireText_(data.status, 'status', 1, 20);
   var projects = normalizeProjects_(data.projects);
   var password = normalizePassword_(data.password);
+  var documentFile = normalizeDocumentFile_(data.documentFile);
 
   if (!EMAIL_PATTERN.test(email)) {
     throw new ApiError_(
@@ -196,6 +199,34 @@ function normalizeUserInput_(input) {
     status: status,
     projects: projects,
     password: password,
+    documentFile: documentFile,
+  };
+}
+
+function normalizeDocumentFile_(value) {
+  if (!value) {
+    return null;
+  }
+
+  if (typeof value !== 'object') {
+    throw new ApiError_(
+      'VALIDATION',
+      'Os metadados do documento de identidade são inválidos.'
+    );
+  }
+
+  var id = String(value.id || '').trim();
+
+  if (!id) {
+    return null;
+  }
+
+  return {
+    id: id,
+    name: String(value.name || '').trim().slice(0, 255),
+    mimeType: String(value.mimeType || '').trim().slice(0, 100),
+    size: Number(value.size) || 0,
+    uploadedAt: String(value.uploadedAt || ''),
   };
 }
 

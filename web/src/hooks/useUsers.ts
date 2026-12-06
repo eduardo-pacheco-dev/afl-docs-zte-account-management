@@ -71,6 +71,16 @@ export function useUsers() {
     [repository]
   );
 
+  const uploadDocument = useCallback(
+    (file: File) => repository.uploadDocument(file),
+    [repository]
+  );
+
+  const getDocumentFile = useCallback(
+    (id: string) => repository.getDocumentFile(id),
+    [repository]
+  );
+
   return {
     users,
     loading,
@@ -81,5 +91,7 @@ export function useUsers() {
     createUser,
     updateUser,
     deleteUser,
+    uploadDocument,
+    getDocumentFile,
   };
 }

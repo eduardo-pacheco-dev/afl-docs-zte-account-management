@@ -1,10 +1,17 @@
-import type { User, UserInput } from '../types/user';
+import type {
+  DocumentFileContent,
+  User,
+  UserDocumentFile,
+  UserInput,
+} from '../types/user';
 
 export interface UserRepository {
   list(): Promise<User[]>;
   create(input: UserInput): Promise<User>;
   update(id: string, input: UserInput): Promise<User>;
   remove(id: string): Promise<User | void>;
+  uploadDocument(file: File): Promise<UserDocumentFile>;
+  getDocumentFile(id: string): Promise<DocumentFileContent>;
 }
 
 export class ApiClientError extends Error {

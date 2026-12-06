@@ -16,6 +16,7 @@ Todo o sistema roda no **Google Apps Script**:
 - Página de detalhes da conta com todos os dados cadastrados, edição e exclusão.
 - Seção de projetos na página de detalhes, com nome do projeto e validade do cadastro.
 - Definição e alteração da senha de acesso na página de detalhes, com exibição mascarada e opção de mostrar a senha.
+- Upload do documento de identidade no cadastro, com armazenamento privado no Google Drive e download pela página de detalhes.
 - Filtros por status e perfil de acesso.
 - Ordenação por coluna e paginação.
 - Criação e edição de contas em modal com fluxo em três etapas e validação por etapa.
@@ -44,6 +45,7 @@ Todo o sistema roda no **Google Apps Script**:
 │   ├── appsscript.json
 │   ├── ApiError.gs
 │   ├── Code.gs             # doGet/doPost e funções do google.script.run
+│   ├── Documents.gs        # Upload e download de documentos no Drive
 │   ├── UserRepository.gs   # Leitura e escrita na planilha
 │   ├── UserService.gs      # Regras de negócio e validações
 │   └── Index.html          # Gerado pelo build (React + CSS + JS embutidos)
@@ -78,7 +80,7 @@ Na primeira execução, se não existir uma planilha configurada, o Apps Script 
 A aba segue este formato:
 
 ```text
-id | name | cpf | rg | birthDate | motherName | email | phone | address | zipCode | document | username | role | status | createdAt | updatedAt | projects | password
+id | name | cpf | rg | birthDate | motherName | email | phone | address | zipCode | document | username | role | status | createdAt | updatedAt | projects | password | documentFile
 ```
 
 A coluna `projects` armazena um JSON com os projetos do usuário:
@@ -93,7 +95,19 @@ A coluna `projects` armazena um JSON com os projetos do usuário:
 ]
 ```
 
-Planilhas criadas por versões anteriores são migradas automaticamente: os campos antigos são preservados e as colunas `projects` e `password` são adicionadas com valores vazios.
+A coluna `documentFile` armazena os metadados do documento de identidade:
+
+```json
+{
+  "id": "id-do-arquivo-no-drive",
+  "name": "rg-frente.png",
+  "mimeType": "image/png",
+  "size": 123456,
+  "uploadedAt": "2026-12-05T21:00:00.000Z"
+}
+```
+
+Planilhas criadas por versões anteriores são migradas automaticamente: os campos antigos são preservados e as novas colunas são adicionadas com valores vazios.
 
 Para usar uma planilha existente, informe o ID dela em `SPREADSHEET_ID`. Se a primeira linha já existir, ela precisa ter exatamente esses cabeçalhos, nesta ordem.
 
@@ -107,8 +121,10 @@ No editor do Apps Script, acesse **Configurações do projeto → Propriedades d
 | `SPREADSHEET_TITLE` | Não | Nome da planilha criada automaticamente. Padrão: `ZTE - Gerenciamento de Contas`. |
 | `SHEET_NAME` | Não | Nome da aba. Padrão: `Usuarios`. |
 | `API_TOKEN` | Não | Usado apenas pela API REST externa (`?action=...`). O app interno via `google.script.run` não usa token. |
+| `DRIVE_FOLDER_ID` | Não | ID da pasta do Drive onde os documentos serão salvos. Se vazio, a pasta é criada automaticamente. |
+| `DRIVE_FOLDER_NAME` | Não | Nome da pasta criada automaticamente. Padrão: `AFL - Documentos de Identidade`. |
 
-> Para criar a planilha imediatamente e autorizar o acesso ao Drive, execute uma vez no editor do Apps Script a função `criarPlanilhaAgora`. A URL da planilha aparece no log de execução.
+> Para criar a planilha imediatamente e autorizar o acesso ao Drive, execute uma vez no editor do Apps Script a função `criarPlanilhaAgora`. Para preparar a pasta de documentos e autorizar o Drive, execute `autorizarDocumentosAgora`.
 
 ### 3. Compile o front-end
 
@@ -135,9 +151,11 @@ Ou, a partir de `web/`:
 npm run push:gas
 ```
 
-### 5. Publique uma nova versão
+### 5. Autorize o Drive e publique uma nova versão
 
-No Apps Script, acesse **Implantar → Gerenciar implantações** e edite a implantação existente criando uma **nova versão**. O `clasp push` atualiza o código do projeto, mas a URL `/exec` continua servindo a última versão publicada até que uma nova versão seja criada.
+No editor do Apps Script, execute uma vez a função `autorizarDocumentosAgora` para autorizar o acesso ao Drive e criar/reutilizar a pasta de documentos. A URL da pasta aparece no log.
+
+Depois, acesse **Implantar → Gerenciar implantações** e edite a implantação existente criando uma **nova versão**. O `clasp push` atualiza o código do projeto, mas a URL `/exec` continua servindo a última versão publicada até que uma nova versão seja criada.
 
 Configuração recomendada:
 
@@ -196,9 +214,11 @@ Ações via `POST` com `Content-Type: text/plain;charset=utf-8`:
 | --- | --- |
 | `health` | — |
 | `list` | — |
-| `create` | `name`, `cpf`, `rg`, `birthDate`, `motherName`, `email`, `phone`, `address`, `zipCode`, `document`, `username`, `role`, `status`, `projects`, `password` |
+| `create` | `name`, `cpf`, `rg`, `birthDate`, `motherName`, `email`, `phone`, `address`, `zipCode`, `document`, `username`, `role`, `status`, `projects`, `password`, `documentFile` |
 | `update` | Mesmos campos de `create` + `id` |
 | `delete` | `id` |
+| `uploadDocument` | `dataBase64`, `fileName`, `mimeType` |
+| `getDocumentFile` | `id` |
 
 Também é possível usar `GET`:
 
@@ -244,6 +264,8 @@ Status aceitos: `Ativo`, `Inativo`, `Bloqueado`.
 - Cada projeto exige `name` e `validUntil` (`AAAA-MM-DD`). A validade pode estar no passado para representar um projeto vencido.
 - O usuário pode ter no máximo 50 projetos.
 - `password` é opcional; quando informada, deve ter entre 6 e 64 caracteres.
+- `documentFile` é opcional e recebe os metadados retornados pelo upload.
+- O documento de identidade deve ser PDF, JPG ou PNG, com no máximo 5 MB.
 
 ## Design system
 
@@ -286,6 +308,33 @@ Depois, no editor do Apps Script, selecione a função `criarPlanilhaAgora` e cl
 
 Por fim, crie uma nova versão da implantação.
 
+### Erro de permissão do Drive
+
+Se aparecer:
+
+```text
+Você não tem permissão para chamar DriveApp.getFoldersByName
+```
+
+significa que a versão publicada ainda não recebeu o escopo do Google Drive.
+
+1. Envie o código atualizado:
+
+```bash
+cd web
+npm run build
+cd ..
+clasp push
+```
+
+2. No editor do Apps Script, selecione a função `autorizarDocumentosAgora` e clique em **Executar**.
+3. Autorize o acesso ao Google Drive na tela de permissões.
+4. Confira no log a URL da pasta criada.
+5. Crie uma **nova versão da implantação** em **Implantar → Gerenciar implantações → editar → Nova versão**.
+6. Abra novamente a URL `/exec`.
+
+Só executar a função no editor não atualiza automaticamente a versão que está publicada; por isso a nova versão da implantação é necessária.
+
 ### A planilha configurada não é encontrada
 
 Se `SPREADSHEET_ID` existir mas estiver incorreto ou a planilha não estiver acessível à conta que executa a implantação:
@@ -297,6 +346,7 @@ Se `SPREADSHEET_ID` existir mas estiver incorreto ou a planilha não estiver ace
 
 - O `Index.html` gerado tem cerca de 1,9 MB (CSS e JS embutidos). Ele é necessário porque o Apps Script não serve arquivos estáticos com hashes.
 - A senha é armazenada em texto na planilha. Restrinja o acesso à planilha e publique o Web App apenas para pessoas autorizadas. Para maior segurança, evolua o armazenamento para um hash ou para um cofre de segredos.
+- Os documentos de identidade ficam em uma pasta privada no Google Drive da conta que executa o Web App. O download é feito pelo servidor via `google.script.run`, sem links públicos. Ainda assim, restrinja o acesso ao Web App e à conta proprietária do Drive.
 - O `API_TOKEN` protege apenas a API REST externa. O app servido pelo Apps Script é protegido pela configuração de acesso da implantação.
 - Para restringir o uso a uma organização, publique com acesso `Somente pessoas do domínio`.
 - A API retorna todas as contas e a paginação é feita no cliente. Para bases muito grandes, evolua `list` para paginar no servidor.

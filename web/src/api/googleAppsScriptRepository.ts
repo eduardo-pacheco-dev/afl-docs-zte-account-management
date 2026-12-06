@@ -1,4 +1,13 @@
-import type { User, UserInput } from '../types/user';
+import type {
+  DocumentFileContent,
+  User,
+  UserDocumentFile,
+  UserInput,
+} from '../types/user';
+import {
+  fileToBase64,
+  resolveDocumentMimeType,
+} from '../utils/file';
 import { runGoogleScript } from './googleRuntime';
 import type { UserRepository } from './types';
 
@@ -21,6 +30,21 @@ export class GoogleAppsScriptRepository implements UserRepository {
 
   remove(id: string): Promise<User> {
     return runGoogleScript<User>('apiDelete', id);
+  }
+
+  async uploadDocument(file: File): Promise<UserDocumentFile> {
+    const dataBase64 = await fileToBase64(file);
+
+    return runGoogleScript<UserDocumentFile>(
+      'apiUploadDocument',
+      dataBase64,
+      file.name,
+      resolveDocumentMimeType(file)
+    );
+  }
+
+  getDocumentFile(id: string): Promise<DocumentFileContent> {
+    return runGoogleScript<DocumentFileContent>('apiGetDocumentFile', id);
   }
 }
 

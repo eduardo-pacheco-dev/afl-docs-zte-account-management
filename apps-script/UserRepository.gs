@@ -30,51 +30,7 @@ var USER_SHEET_HEADERS = [
   'updatedAt',
   'projects',
   'password',
-];
-
-/**
- * Estrutura imediatamente anterior, com projetos mas sem senha.
- */
-var INTERMEDIATE_USER_SHEET_HEADERS = [
-  'id',
-  'name',
-  'cpf',
-  'rg',
-  'birthDate',
-  'motherName',
-  'email',
-  'phone',
-  'address',
-  'zipCode',
-  'document',
-  'username',
-  'role',
-  'status',
-  'createdAt',
-  'updatedAt',
-  'projects',
-];
-
-/**
- * Estrutura anterior, sem projetos e sem senha.
- */
-var PREVIOUS_USER_SHEET_HEADERS = [
-  'id',
-  'name',
-  'cpf',
-  'rg',
-  'birthDate',
-  'motherName',
-  'email',
-  'phone',
-  'address',
-  'zipCode',
-  'document',
-  'username',
-  'role',
-  'status',
-  'createdAt',
-  'updatedAt',
+  'documentFile',
 ];
 
 /**
@@ -267,19 +223,15 @@ function ensureHeaders_(sheet) {
     return;
   }
 
-  if (headersMatch_(currentHeaders, INTERMEDIATE_USER_SHEET_HEADERS)) {
-    migratePasswordColumn_(sheet);
-    return;
-  }
-
-  if (headersMatch_(currentHeaders, PREVIOUS_USER_SHEET_HEADERS)) {
-    migrateProjectsColumn_(sheet);
-    migratePasswordColumn_(sheet);
-    return;
-  }
-
   if (headersMatch_(currentHeaders, LEGACY_USER_SHEET_HEADERS)) {
     migrateLegacySheet_(sheet);
+    return;
+  }
+
+  var missingHeaders = getMissingHeaders_(currentHeaders);
+
+  if (missingHeaders && missingHeaders.length > 0) {
+    appendMissingColumns_(sheet, missingHeaders);
     return;
   }
 
@@ -312,48 +264,65 @@ function headersMatch_(actualHeaders, expectedHeaders) {
 }
 
 /**
- * Adiciona a coluna "projects" a planilhas criadas antes do recurso de
- * projetos, preservando todos os dados existentes.
+ * Descobre quais colunas novas faltam em uma planilha cujos cabeçalhos são um
+ * prefixo da estrutura atual. Retorna null se a estrutura não for compatível.
  */
-function appendColumnData_(sheet, headerName, defaultValue) {
-  var lastRow = sheet.getLastRow();
-  var column = USER_SHEET_HEADERS.indexOf(headerName) + 1;
+function getMissingHeaders_(actualHeaders) {
+  var lastFilledIndex = -1;
 
-  sheet.getRange(1, column).setValue(headerName);
-
-  if (lastRow >= 2) {
-    var values = [];
-
-    for (var row = 2; row <= lastRow; row += 1) {
-      values.push([defaultValue]);
+  for (var index = 0; index < actualHeaders.length; index += 1) {
+    if (actualHeaders[index] !== '') {
+      lastFilledIndex = index;
     }
-
-    sheet.getRange(2, column, lastRow - 1, 1).setValues(values);
   }
 
-  return Math.max(lastRow - 1, 0);
+  if (lastFilledIndex === -1) {
+    return [];
+  }
+
+  if (lastFilledIndex >= USER_SHEET_HEADERS.length) {
+    return null;
+  }
+
+  for (var position = 0; position <= lastFilledIndex; position += 1) {
+    if (actualHeaders[position] !== USER_SHEET_HEADERS[position]) {
+      return null;
+    }
+  }
+
+  return USER_SHEET_HEADERS.slice(lastFilledIndex + 1);
 }
 
-function migrateProjectsColumn_(sheet) {
-  var preserved = appendColumnData_(sheet, 'projects', '[]');
+function appendMissingColumns_(sheet, missingHeaders) {
+  var lastRow = sheet.getLastRow();
+
+  missingHeaders.forEach(function (headerName) {
+    var column = USER_SHEET_HEADERS.indexOf(headerName) + 1;
+    var defaultValue = headerName === 'projects' ? '[]' : '';
+
+    sheet.getRange(1, column).setValue(headerName);
+
+    if (lastRow >= 2) {
+      var values = [];
+
+      for (var row = 2; row <= lastRow; row += 1) {
+        values.push([defaultValue]);
+      }
+
+      sheet
+        .getRange(2, column, lastRow - 1, 1)
+        .setValues(values);
+    }
+  });
+
   formatHeader_(sheet);
   Logger.log(
     'Aba "' +
       sheet.getName() +
-      '" atualizada com a coluna de projetos (' +
-      preserved +
-      ' registro(s) preservado(s)).'
-  );
-}
-
-function migratePasswordColumn_(sheet) {
-  var preserved = appendColumnData_(sheet, 'password', '');
-  formatHeader_(sheet);
-  Logger.log(
-    'Aba "' +
-      sheet.getName() +
-      '" atualizada com a coluna de senha (' +
-      preserved +
+      '" atualizada com as colunas: ' +
+      missingHeaders.join(', ') +
+      ' (' +
+      Math.max(lastRow - 1, 0) +
       ' registro(s) preservado(s)).'
   );
 }
@@ -413,12 +382,17 @@ function formatHeader_(sheet) {
   var createdAtColumn = USER_SHEET_HEADERS.indexOf('createdAt') + 1;
   var projectsColumn = USER_SHEET_HEADERS.indexOf('projects') + 1;
   var passwordColumn = USER_SHEET_HEADERS.indexOf('password') + 1;
+  var documentFileColumn =
+    USER_SHEET_HEADERS.indexOf('documentFile') + 1;
 
-  // Mantém datas, timestamps, projetos e senha como texto.
+  // Mantém datas, timestamps, projetos, senha e metadados como texto.
   sheet.getRange(1, birthDateColumn, maxRows, 1).setNumberFormat('@');
   sheet.getRange(1, createdAtColumn, maxRows, 2).setNumberFormat('@');
   sheet.getRange(1, projectsColumn, maxRows, 1).setNumberFormat('@');
   sheet.getRange(1, passwordColumn, maxRows, 1).setNumberFormat('@');
+  sheet
+    .getRange(1, documentFileColumn, maxRows, 1)
+    .setNumberFormat('@');
 }
 
 function userToRow_(user) {
@@ -441,6 +415,7 @@ function userToRow_(user) {
     user.updatedAt,
     JSON.stringify(user.projects || []),
     user.password || '',
+    user.documentFile ? JSON.stringify(user.documentFile) : '',
   ];
 }
 
@@ -465,6 +440,41 @@ function rowToUser_(row) {
     projects: parseProjects_(row[16]),
     password:
       row[17] === null || row[17] === undefined ? '' : String(row[17]),
+    documentFile: parseDocumentFile_(row[18]),
+  };
+}
+
+function parseDocumentFile_(value) {
+  if (!value) {
+    return null;
+  }
+
+  var parsed = value;
+
+  if (typeof value === 'string') {
+    try {
+      parsed = JSON.parse(value);
+    } catch (error) {
+      return null;
+    }
+  }
+
+  if (!parsed || typeof parsed !== 'object') {
+    return null;
+  }
+
+  var id = String(parsed.id || '').trim();
+
+  if (!id) {
+    return null;
+  }
+
+  return {
+    id: id,
+    name: String(parsed.name || '').trim(),
+    mimeType: String(parsed.mimeType || ''),
+    size: Number(parsed.size || 0),
+    uploadedAt: String(parsed.uploadedAt || ''),
   };
 }
 
